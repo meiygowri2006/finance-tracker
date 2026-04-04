@@ -42,7 +42,7 @@ function App() {
     formData.append("file", file);
 
     try {
-      const response = await axios.post("http://localhost:8000/upload", formData);
+      const response = await axios.post("https://finance-tracker-api-0n69.onrender.com", formData);
       setRawData(response.data.raw_data);
       setMonthlyData(response.data.monthly_data);
       setAppState('dashboard');
