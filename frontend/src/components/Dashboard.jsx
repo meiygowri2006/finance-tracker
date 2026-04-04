@@ -25,8 +25,9 @@ export default function Dashboard({ rawData, monthlyData }) {
         yearMap[year] = { Year: year, 'Total Credit': 0, 'Total Spend': 0 };
       }
       
-      yearMap[year]['Total Credit'] += (row['Total Credit'] || 0);
-      yearMap[year]['Total Spend'] += (row['Total Spend'] || 0);
+      // FIX: Ensure values are treated as numbers so they add correctly instead of concatenating as strings
+      yearMap[year]['Total Credit'] += Number(row['Total Credit'] || 0);
+      yearMap[year]['Total Spend'] += Number(row['Total Spend'] || 0);
     });
     
     return Object.values(yearMap).sort((a, b) => a.Year.localeCompare(b.Year));

@@ -38,21 +38,23 @@ export default function ReportCard({ title, data, type = 'monthly' }) {
     }
     return () => {
       document.body.style.overflow = 'unset';
-    };
+    }
   }, [isFullscreen]);
 
   const downloadReport = () => {
     if (!data || data.length === 0) return;
     
     let xAxisKey = type === 'yearly' ? 'Year' : type === 'monthly' ? 'Month' : 'Date';
-    let csvContent = "data:text/csv;charset=utf-8,";
+    
+    // FIX: Removed 'data:text/csv' prefix so we can use a safe Blob export
+    let csvContent = ""; 
     
     if (type === 'raw') {
       csvContent += ["Date", "Type", "Amount"].join(",") + "\n";
       data.forEach(row => {
         let rDate = row.Date || row.date || "";
         let rType = row.Status || row.type || row.Type || "";
-        let rAmount = row.Amount || row.amount || "";
+        let rAmount = row.Amount ?? row.amount ?? ""; // Use ?? to preserve 0 values
         csvContent += [rDate, rType, rAmount].join(",") + "\n";
       });
     } else {
@@ -65,13 +67,16 @@ export default function ReportCard({ title, data, type = 'monthly' }) {
       });
     }
 
-    const encodedUri = encodeURI(csvContent);
+    // FIX: Using Blob prevents CSV truncation when data contains `#` or special characters like `₹`
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `${title.replace(/\s+/g, '_')}_Report.csv`);
     document.body.appendChild(link);
     link.click();
-    link.remove();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const toggleFullscreen = () => {
@@ -133,8 +138,8 @@ export default function ReportCard({ title, data, type = 'monthly' }) {
         <div className="w-full h-full overflow-auto p-4 flex flex-wrap gap-8 items-center justify-center">
           {data.map((row, idx) => {
             const pieData = [
-              { name: 'Income', value: row['Total Credit'] || 0, fill: '#00e676' },
-              { name: 'Expenses', value: row['Total Spend'] || 0, fill: '#ff1744' }
+              { name: 'Income', value: Number(row['Total Credit'] || 0), fill: '#00e676' },
+              { name: 'Expenses', value: Number(row['Total Spend'] || 0), fill: '#ff1744' }
             ];
             if (pieData[0].value === 0 && pieData[1].value === 0) return null;
             
@@ -181,7 +186,8 @@ export default function ReportCard({ title, data, type = 'monthly' }) {
                     <td className="py-3 px-4 text-textMain">{row.Date || row.date}</td>
                     <td className={`py-3 px-4 font-medium ${typeClass}`}>{row.Status || row.type || row.Type}</td>
                     <td className="py-3 px-4 text-right font-mono font-semibold text-textMain">
-                      {row.Amount || row.amount}
+                      {/* FIX: Used ?? so zero amounts don't render as blanks */}
+                      {row.Amount ?? row.amount}
                     </td>
                   </tr>
                 );
@@ -190,8 +196,9 @@ export default function ReportCard({ title, data, type = 'monthly' }) {
               return (
                 <tr key={idx} className="border-b border-gray-200 dark:border-white/5 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
                   <td className="py-3 px-4 text-textMain">{row[xAxisKey]}</td>
-                  <td className="py-3 px-4 text-right text-positive font-mono">+₹{row['Total Credit']?.toFixed(2) || '0.00'}</td>
-                  <td className="py-3 px-4 text-right text-negative font-mono">-₹{row['Total Spend']?.toFixed(2) || '0.00'}</td>
+                  {/* FIX: Added Number() cast to prevent React crashes if data comes back as strings */}
+                  <td className="py-3 px-4 text-right text-positive font-mono">+₹{Number(row['Total Credit'] || 0).toFixed(2)}</td>
+                  <td className="py-3 px-4 text-right text-negative font-mono">-₹{Number(row['Total Spend'] || 0).toFixed(2)}</td>
                 </tr>
               );
             })}
