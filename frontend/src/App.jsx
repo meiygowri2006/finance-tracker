@@ -11,6 +11,11 @@ function App() {
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
 
   useEffect(() => {
+    // Wake up the free-tier Render backend immediately on page load to eliminate wait time.
+    axios.get("https://finance-tracker-api-0n69.onrender.com/docs").catch(() => {});
+  }, []);
+
+  useEffect(() => {
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
 
@@ -41,15 +46,26 @@ function App() {
     const formData = new FormData();
     formData.append("file", file);
 
-    try {
-      const response = await axios.post("https://finance-tracker-api-0n69.onrender.com/upload", formData);
-      setRawData(response.data.raw_data);
-      setMonthlyData(response.data.monthly_data);
-      setAppState('dashboard');
-    } catch (error) {
-      alert("Error uploading file. Check terminal for details.");
-      setAppState('welcome');
-    }
+    const tryUpload = async (attempt = 1) => {
+      try {
+        const response = await axios.post("https://finance-tracker-api-0n69.onrender.com/upload", formData);
+        setRawData(response.data.raw_data);
+        setMonthlyData(response.data.monthly_data);
+        setAppState('dashboard');
+      } catch (error) {
+        console.warn(`Upload attempt ${attempt} failed. This is typical when the free-tier backend is waking up from sleep. Retrying...`, error);
+        
+        // Browsers like Chrome abort idle HTTP/QUIC connections early. We seamlessly retry up to 4 times.
+        if (attempt < 4) {
+          setTimeout(() => tryUpload(attempt + 1), 4000); // wait 4 seconds and try again silently
+        } else {
+          alert("The database is still waking up from sleep mode. Please try clicking 'Start' again! (Render Free Tier limitation)");
+          setAppState('welcome');
+        }
+      }
+    };
+
+    tryUpload(1);
   };
 
   return (
